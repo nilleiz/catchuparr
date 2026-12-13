@@ -505,7 +505,11 @@ channel and summary fields for callers that need the full details.
 - **`sharing_authority_stale` in the log:** a channel's assigned streams,
   accounts or profiles changed after the last Apply. The channel keeps
   recording from a dedicated source without sharing; Apply restores sharing.
-  Reordering streams alone does not cause this.
+  Reordering streams alone does not cause this. An M3U refresh that recreates
+  a provider's streams with new IDs does. Catchuparr then also shows an admin
+  warning, "connection sharing paused", in Dispatcharr's notification inbox
+  that lists the affected channels, logs `sharing_sources_changed` once, and
+  the **Status** action reports the count. The warning disappears after Apply.
 - **A channel shows more provider connections than viewers and recorders:** a
   Dispatcharr web worker may have stopped responding while it still holds
   upstream connections. Its heartbeat key `live:worker:<host>:<pid>:heartbeat`

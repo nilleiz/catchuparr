@@ -1112,11 +1112,11 @@ def _safe_supervisor_admission_status(module_name, function_name, frame_locals) 
 
 
 _SUPERVISOR_STOP_REASONS_BY_LINE = {
-    994: "admission_or_lease_renewal",
-    1017: "stats_capability_refresh",
-    1071: "attempt_renewal",
-    1079: "candidate_currentness",
-    1084: "exception",
+    999: "admission_or_lease_renewal",
+    1022: "stats_capability_refresh",
+    1076: "attempt_renewal",
+    1084: "candidate_currentness",
+    1089: "exception",
 }
 
 _SAFE_SUPERVISOR_EXCEPTION_CLASSES = frozenset({

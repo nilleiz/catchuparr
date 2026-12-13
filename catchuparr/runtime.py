@@ -586,6 +586,17 @@ def status(settings: dict, *, control_state=None) -> dict:
         else:
             channel_status["recorder_reason"] = "eligible"
         channels.append(channel_status)
+    sources_changed = None
+    if control_state is not None:
+        try:
+            from .sharing_drift import sources_changed_channels
+
+            sources_changed = set(sources_changed_channels(settings, control_state))
+        except Exception:
+            sources_changed = None
+    if sources_changed is not None:
+        for channel_status in channels:
+            channel_status["sharing_sources_changed"] = channel_status["uuid"] in sources_changed
     from .configuration import configuration_reset_required
 
     result = {
@@ -633,6 +644,12 @@ def status(settings: dict, *, control_state=None) -> dict:
         f"archive uses {archive_metrics['archive_storage_bytes'] / 1024**3:.2f} GiB of "
         f"{config.max_storage_bytes / 1024**3:.2f} GiB."
     )
+    if sources_changed is not None:
+        result["sharing_sources_changed_count"] = len(sources_changed)
+        if sources_changed:
+            from .sharing_drift import status_message
+
+            result["message"] += " " + status_message(len(sources_changed))
     return result
 
 

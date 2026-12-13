@@ -4,6 +4,21 @@ Changes are listed from version 0.2.0 onward. Versions 0.2.0 through 0.3.1
 were development candidates and were not published as GitHub releases. They are
 included here to explain the feature history leading to 0.4.0.
 
+## [0.9.5] - 2026-12-13
+
+Makes a silent loss of connection sharing visible.
+
+### Added
+
+- Catchuparr now recognizes channels whose sources changed after the last
+  Apply, for example because an M3U refresh recreated their streams with new
+  IDs. Such channels keep recording but stop sharing their recorder connection
+  with viewers until the next Apply. While this lasts, an admin warning in
+  Dispatcharr's notification inbox names the affected channels and the remedy,
+  the log records `sharing_sources_changed` once, and the `status` action
+  reports the count. The warning is retired automatically after Apply
+  restores sharing.
+
 ## [0.9.4] - 2026-11-17
 
 Fixes a startup deadlock.
