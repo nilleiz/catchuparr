@@ -60,6 +60,7 @@ _EVENTS = frozenset({
     "sharing_tail_cleanup_pending",
     "recorder_orphans_reaped",
     "sharing_authority_stale",
+    "sharing_sources_changed",
     "recorder_reattach_requested",
     "recorder_reattach_started",
     "recorder_reattached",

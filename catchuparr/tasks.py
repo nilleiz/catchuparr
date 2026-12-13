@@ -499,6 +499,11 @@ def reconcile_recorders():
             # Each such channel records without borrowing until the next Apply;
             # the other channels are unaffected.
             error("sharing_authority_stale", callsite="reconcile_cleanup")
+        from .sharing_drift import refresh_sources_changed_notice
+
+        # Make a source change that silently paused sharing visible in the
+        # Dispatcharr inbox, and retire the notice once Apply restored it.
+        refresh_sources_changed_notice(redis, active, control, stale_authority)
     cleanup_pending = set()
     if config is not None and active is not None:
         generation = configuration_generation(active)
