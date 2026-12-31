@@ -36,6 +36,40 @@ def _hls_transition_prefix(playlist_text, expected_ids):
     return "\n".join([*prefix, "#EXT-X-ENDLIST", ""]), urls[:2], len(urls) - 2
 
 
+def probe_output_profile(root, response):
+    """Convert the same programme with a real Output Profile and its command."""
+    from core.models import OutputProfile
+
+    profile = OutputProfile.objects.create(
+        name="Synthetic archive AAC", command="ffmpeg",
+        parameters="-v error -i pipe:0 -map 0 -c:v copy -c:a aac -f mpegts pipe:1",
+    )
+    try:
+        head = response(method="HEAD", output_profile=str(profile.id))
+        head.close()
+        converted = response("bytes=191-700", output_profile=str(profile.id))
+        for item in (head, converted):
+            if (item.status_code != 200 or item.get("Accept-Ranges") != "none"
+                    or item.has_header("Content-Length") or item.has_header("Content-Range")):
+                raise RuntimeError("Native XC output profile response kept raw byte semantics")
+        try:
+            media = b"".join(converted.streaming_content)
+        finally:
+            converted.close()
+    finally:
+        profile.delete()
+    output = root / "synthetic-output-profile.ts"
+    output.write_bytes(media)
+    result = json.loads(subprocess.run([
+        "ffprobe", "-v", "error", "-show_entries", "stream=codec_name:format=duration",
+        "-of", "json", str(output),
+    ], check=True, capture_output=True, text=True, timeout=30).stdout)
+    codecs = {item["codec_name"] for item in result["streams"]}
+    if codecs != {"mpeg2video", "aac"} or abs(float(result["format"]["duration"]) - 12.1) > 0.2:
+        raise RuntimeError(f"Native XC output profile produced unexpected media: {result}")
+    print(json.dumps({"xc_output_profile": "pass", "codecs": sorted(codecs)}))
+
+
 def probe_xc_timeline(*, root, store, channel, start, timeshift, request, xc_params, time_key,
                       views, hls_params, close_hls_session):
     source = root / "synthetic-timeline-source.ts"
@@ -61,12 +95,14 @@ def probe_xc_timeline(*, root, store, channel, start, timeshift, request, xc_par
     params = dict(xc_params, stream=str(channel.id), duration="1",
                   **{time_key: str(int(selected_start.timestamp()))})
 
-    def response(range_header=None):
+    def response(range_header=None, *, method="GET", **extra):
         meta = {"HTTP_USER_AGENT": "Synthetic programme timeline client",
                 "REMOTE_ADDR": "127.0.0.70"}
         if range_header is not None:
             meta["HTTP_RANGE"] = range_header
-        return timeshift.timeshift_proxy_query(request("/streaming/timeshift.php", params, **meta))
+        item = request("/streaming/timeshift.php", dict(params, **extra), **meta)
+        item.method = method
+        return timeshift.timeshift_proxy_query(item)
 
     full = response()
     if (full.status_code != 200 or full.get("X-Catchuparr-Archive-Timeline") != "available-media"
@@ -86,6 +122,7 @@ def probe_xc_timeline(*, root, store, channel, start, timeshift, request, xc_par
             raise RuntimeError("Native XC byte range differs from its programme resource")
     finally:
         ranged.close()
+    probe_output_profile(root, response)
     output = root / "synthetic-timeline-programme.ts"
     output.write_bytes(body)
     duration = subprocess.run([
