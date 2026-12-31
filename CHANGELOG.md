@@ -4,6 +4,29 @@ Changes are listed from version 0.2.0 onward. Versions 0.2.0 through 0.3.1
 were development candidates and were not published as GitHub releases. They are
 included here to explain the feature history leading to 0.4.0.
 
+## [0.10.0] - 2026-12-31
+
+Output Profiles for archive playback.
+
+### Added
+
+- Native XC archive playback of local recordings now applies Dispatcharr's
+  Output Profiles, selected as in live playback: the request's
+  `output_profile` parameter, otherwise the user's output profile. A web player
+  that needs AAC audio can now also play recordings with AC-3 audio. Requests
+  without a profile still receive the recorded data unchanged, including byte
+  ranges.
+- The archive URLs in a native XC playlist requested with `output_profile`
+  carry that profile, like its live URLs.
+
+### Notes
+
+- Converted archive responses have no `Content-Length` and ignore `Range`;
+  clients seek by requesting a new start time. If the profile's command does
+  not work, the request fails with status 503.
+- Local HLS archive playback still delivers the recorded tracks and does not
+  apply Output Profiles.
+
 ## [0.9.5] - 2026-12-13
 
 Makes a silent loss of connection sharing visible.

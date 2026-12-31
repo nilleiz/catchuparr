@@ -36,7 +36,9 @@ existing provider programmes are kept, with duplicate instants compared in
 UTC.
 
 Archive playback serves the stored MPEG-TS segments. A native live
-`output_profile` does not transcode or otherwise transform archive playback.
+`output_profile` does not transcode or otherwise transform this HLS archive
+playback. (Since 0.10.0, native XC archive playback applies Output Profiles;
+see the README.)
 This path has not been shown to provide frame-accurate seeking or automatic
 continuation across every player's programme boundaries.
 

@@ -293,6 +293,10 @@ class XCHookBehaviorTests(unittest.TestCase):
         repeated = output.generate_m3u(request, user=user)
         self.assertEqual(repeated.content, content)
         self.assertEqual(content.count('catchup-source="'), 2)
+        for value, expected in (("7", "&output_profile=7&stream=9&"), ('7"x', "secret&stream=9&")):
+            request.GET["output_profile"] = value
+            self.assertIn(expected, output.generate_m3u(request, user=user).content)
+            calls["m3u"] -= 1
         self.assertEqual(calls["m3u"], 2)
 
     def test_newer_supported_core_m3u_keeps_utc_timestamp_contract(self):

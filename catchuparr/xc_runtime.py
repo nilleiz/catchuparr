@@ -319,6 +319,7 @@ def _make_callbacks(output_views, timeshift_views) -> XCCallbacks:
         coverage = store.coverage(str(channel.uuid), start, coverage_end)
         partial = not coverage.complete
 
+        profile = _output_profile(request, user)
         service = _ts_service(config.archive_root, timeshift_views)
         session_id, device_key = _xc_session_keys(request, user, channel, start)
         value = service.stream_for_user(
@@ -329,10 +330,17 @@ def _make_callbacks(output_views, timeshift_views) -> XCCallbacks:
             session_id=session_id,
             device_key=device_key,
             method=str(getattr(request, "method", "GET")),
-            range_header=getattr(request, "META", {}).get("HTTP_RANGE"),
+            # Transformed output has no stable byte positions, so a profile
+            # response ignores Range and always starts at the requested time.
+            range_header=(
+                None if profile is not None
+                else getattr(request, "META", {}).get("HTTP_RANGE")
+            ),
             live=start <= datetime.now(timezone.utc) < end,
-            normalize_timestamps=not continuous,
+            normalize_timestamps=profile is not None or not continuous,
         )
+        if profile is not None:
+            value = _apply_output_profile(value, profile)
         if (
             getattr(value, "status", None) in (200, 206)
             and str(getattr(request, "method", "GET")).upper() == "GET"
@@ -402,6 +410,56 @@ def _make_callbacks(output_views, timeshift_views) -> XCCallbacks:
         authorize_xc_m3u=authorize_xc_m3u,
         m3u_channel_archive_days=m3u_channel_archive_days,
     )
+
+
+def _output_profile(request, user):
+    from .output_profile import resolve_output_profile
+
+    try:
+        return resolve_output_profile(request, user)
+    except Exception:
+        logger.exception("Could not resolve the output profile; serving the original archive")
+        return None
+
+
+def _apply_output_profile(value, profile):
+    """Replace a successful raw archive response with the profile's output."""
+    from .output_profile import OutputProfileStream
+    from .ts_http import StreamingTSHTTPResponse, TSHTTPResponse, _CleanupIterator
+
+    if value.status != 200:
+        return value
+    headers = {
+        name: header for name, header in value.headers.items()
+        if name not in {"Content-Length", "ETag"}
+    }
+    headers["Accept-Ranges"] = "none"
+    if not isinstance(value, StreamingTSHTTPResponse):
+        # HEAD: a streaming response keeps Django from adding Content-Length: 0.
+        return StreamingTSHTTPResponse(
+            200, headers, _CleanupIterator(iter(()), lambda: None), value.lease_id or ""
+        )
+    stream = None
+    try:
+        stream = OutputProfileStream(
+            value.body, profile.build_command(), label=str(profile.id)
+        )
+        started = stream.prime()
+    except Exception:
+        logger.exception("Could not start output profile %s for archive playback", profile.id)
+        started = False
+    if not started:
+        if stream is not None:
+            stream.close()  # Also releases the archive response it reads.
+        else:
+            value.close()
+        body = b"Output profile could not be started"
+        return TSHTTPResponse(503, {
+            "Content-Length": str(len(body)),
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+        }, body)
+    return StreamingTSHTTPResponse(200, headers, stream, value.lease_id)
 
 
 def _local_playback_window(timeshift_views, channel, timestamp, duration_hint):

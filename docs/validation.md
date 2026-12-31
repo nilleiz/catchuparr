@@ -331,4 +331,6 @@ establish every player's compatibility, archive output-profile transcoding or
 frame-accurate seeking.
 
 See the [0.5.0 guide](candidate-0.5.0.md) for the feature boundary,
-authorization model, output-profile limitation and rollback state.
+authorization model, output-profile limitation and rollback state. Since 0.10.0,
+native XC archive playback applies Dispatcharr Output Profiles; the limitation
+remains for local HLS playback.

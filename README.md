@@ -31,7 +31,7 @@ assignments, cloud storage or a transcoding service.
 
 ## Version and compatibility
 
-- The current release is **0.9.2**. Every release is gated by unit, package and
+- The current release is **0.10.0**. Every release is gated by unit, package and
   native Dispatcharr AIO CI. See the [changelog](CHANGELOG.md) and the
   [validation record](docs/validation.md).
 - The minimum supported Dispatcharr version is **0.33.0**. The compatibility
@@ -43,8 +43,9 @@ assignments, cloud storage or a transcoding service.
   playback client is not established here.
 - Playback checks the active Dispatcharr user, channel access, catch-up
   permission and existing stream/session limits. Seeking follows indexed
-  segment boundaries; it is not frame-accurate. Catchuparr does not transcode
-  output into a requested profile.
+  segment boundaries; it is not frame-accurate. Native XC archive playback
+  applies Dispatcharr's Output Profiles; local HLS playback always delivers the
+  recorded tracks (see [Output Profiles](#output-profiles)).
 
 ## Install or update
 
@@ -432,6 +433,32 @@ history for other channels is retained. Native server checks do not establish
 acceptance by every XC client. Test program selection, start-over, seeking and
 programme changes in the intended client before relying on this path.
 
+### Output Profiles
+
+Native XC archive playback of local recordings uses the same Dispatcharr Output
+Profile as live playback: the `output_profile` parameter of the request, or
+otherwise the output profile set for the user. An explicit but unknown or
+inactive profile disables the user's default, as it does live. The archive URLs
+in a native XC playlist requested with `output_profile` carry the same profile.
+Without a profile the recorded MPEG-TS bytes are delivered unchanged.
+
+- Each archive viewer with a profile runs its own process of the profile
+  command, because viewers are at different positions. It runs as fast as the
+  client reads and ends with the connection.
+- Converted output has no fixed size, so the response carries neither
+  `Content-Length` nor byte ranges (`Accept-Ranges: none`). A `Range` header is
+  ignored and the answer is a complete `200` response from the requested time.
+  Clients seek by requesting a new start time. `HEAD` returns the headers
+  without starting the command.
+- When the archive continues with other audio or video tracks, the command is
+  restarted at that point and the output clock continues.
+- If the command cannot be started or ends without output, the request fails
+  with status 503 and the log names the profile and the command's last messages.
+- Local HLS playback (Catchuparr's own M3U and the native M3U output
+  integration) does not apply a profile. Its segments are separate cacheable
+  files with byte ranges; converting them one by one would leave audible gaps
+  between segments.
+
 ## Stats and archive status
 
 - **Show archive playback in Stats** displays active archive viewers in native
@@ -523,6 +550,12 @@ channel and summary fields for callers that need the full details.
   source filter under `m3u:`; the configuration keeps working until then.
 - **Token links fail:** check the applied public URL, user ID, active user,
   channel permission, catch-up permission, stream limits and reverse-proxy path.
+- **Archive plays without sound in a browser or web player:** the recording
+  probably has AC-3 audio first. Give the Dispatcharr user an Output Profile
+  with AAC audio and use native XC playback.
+- **Archive playback answers 503 "Output profile could not be started":** the
+  selected profile's command does not work for this recording. The log line
+  `Output profile <id> exited` shows its last messages.
 - **History is missing:** verify local recording coverage, retention, selected
   channels and EPG programme bounds. Incomplete coverage is not advertised as
   a full historical programme.

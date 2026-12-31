@@ -357,6 +357,11 @@ def install_xc_hooks(
             # Both admitted core generations accept epoch timestamps as utc.
             # Do not change this public playlist contract on newer versions.
             timestamp_parameter = "utc"
+            # Dispatcharr puts a requested output profile on every live URL;
+            # the archive URL of the same entry must select it as well.
+            output_profile = str(request.GET.get("output_profile") or "")
+            if output_profile.isascii() and output_profile.isdigit():
+                credentials += f"&output_profile={output_profile}"
             source_prefix = (
                 f"{base_url}/streaming/timeshift.php?{credentials}&stream="
             )
